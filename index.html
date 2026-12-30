@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Contagem"><title>Contagem Expressa</title><style>
+:root{--azul:#27277F;--amarelo:#FDB602;--vermelho:#E1242A;--verde:#008845;--linha:#d9dce8;--suave:#5b6078}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{font:16px/1.4 system-ui,Arial,sans-serif;color:#1f2333;margin:0;background:#fff}
+.faixa{height:6px;background:linear-gradient(90deg,var(--amarelo) 25%,var(--vermelho) 25% 50%,var(--azul) 50% 75%,var(--verde) 75%)}
+main{max-width:560px;margin:0 auto;padding:14px 14px 110px}
+h1{font-size:22px;color:var(--azul);margin:4px 0 14px}
+h2{font-size:15px;margin:20px 0 8px}
+input,button{font:inherit}
+input[type=text],input[type=password],input[type=number]{width:100%;padding:12px;border:1px solid #9aa0b8;border-radius:8px;font-size:17px}
+button{padding:12px 14px;border-radius:8px;border:1px solid #9aa0b8;background:#fff;color:#1f2333;min-height:46px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amarelo);outline-offset:1px}
+button:disabled{opacity:.5}
+.forte{background:var(--azul);border-color:var(--azul);color:#fff;font-weight:700}
+.cheio{width:100%}
+.opcoes{display:flex;flex-wrap:wrap;gap:8px}
+.opcoes button{flex:1 1 40%}
+.opcoes.tres button{flex:1 1 28%}
+.opcoes button[aria-pressed=true]{background:var(--azul);border-color:var(--azul);color:#fff;font-weight:700}
+.nota{color:var(--suave);font-size:14px}
+.erro{color:#b3170f}
+#topo{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#topo div{flex:1;line-height:1.25}
+#cam{position:relative;background:#111;border-radius:10px;overflow:hidden;height:38vh;min-height:210px}
+#cam video{width:100%;height:100%;object-fit:cover;display:block}
+#mira{position:absolute;left:50%;top:50%;width:200px;height:200px;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:12px;transition:border-color .15s}
+#cam.leu #mira{border-color:#39e08a;border-width:8px}
+#cam.ruim #mira{border-color:#ff5a4f;border-width:8px}
+#semCam{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;color:#fff;padding:16px;text-align:center;background:#111}
+#ultimo{display:flex;align-items:center;gap:12px;min-height:76px;padding:10px 0;border-bottom:1px solid var(--linha)}
+#ultimo img{width:56px;height:56px;object-fit:cover;border-radius:6px}
+#ultimo .txt{flex:1;min-width:0}
+#ultimo .n{font-size:38px;font-weight:800;color:var(--azul);line-height:1}
+.linha{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--linha)}
+.linha .txt{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.linha .txt small,#ultimo small{color:var(--suave);display:block}
+.linha button{min-width:46px;padding:8px}
+.linha .q{font-weight:800;font-size:19px;min-width:58px}
+.achado{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--linha);border-radius:0}
+.achado small{color:var(--suave);display:block}
+label.liga{display:flex;gap:10px;align-items:center;padding:10px 0}
+label.liga input{width:22px;height:22px}
+.pe{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--linha);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.pe>div{max-width:560px;margin:0 auto;display:flex;gap:8px;align-items:center}
+.pe .forte{flex:1}
+dialog{border:0;border-radius:12px;padding:18px;width:min(92vw,400px)}
+dialog::backdrop{background:rgba(20,22,50,.55)}
+dialog input{font-size:30px!important;text-align:center;margin:12px 0}
+dialog .botoes{display:flex;gap:8px}dialog .botoes button{flex:1}
+.dif{font-weight:700}
+.modo{display:flex;gap:6px;margin-top:6px}.modo button{min-height:40px;padding:6px 12px}
+.modo button[aria-pressed=true]{background:var(--azul);color:#fff;border-color:var(--azul)}
+</style></head><body><div class="faixa"></div><main>
+
+<section id="tSenha"><h1>Contagem Expressa</h1>
+<form id="fSenha"><label for="senha">Senha</label><input id="senha" type="password" inputmode="numeric" autocomplete="off">
+<p><button class="forte cheio" id="entrar">Entrar</button></p></form><p id="mSenha" class="erro" role="alert"></p></section>
+
+<section id="tConfig" hidden><h1>Nova contagem</h1>
+<div id="abertos"></div>
+<h2>Quem está contando</h2><div class="opcoes" id="oPessoa"></div>
+<h2>Local</h2><div class="opcoes tres" id="oLocal"></div>
+<h2>Quando está contando</h2><div class="opcoes" id="oDia"></div>
+<p class="nota" id="nDia"></p>
+<p class="erro" id="mConfig" role="alert"></p>
+<div class="pe"><div><button class="forte" id="comecar">Começar a contar</button></div></div></section>
+
+<section id="tContar" hidden>
+<div id="topo"><div><b id="cab"></b><br><span class="nota" id="salvo"></span></div><button id="alterar">Alterar</button></div>
+<div id="cam"><video id="video" playsinline muted></video><div id="mira"></div>
+<div id="semCam"><span id="mCam">Abrindo a câmera...</span><button id="ligarCam" hidden>Abrir a câmera</button></div></div>
+<div id="ultimo" aria-live="polite"><div class="txt nota">Aponte para o QR. Cada bipe soma 1. Para ler outra peça igual, tire o QR da câmera e mostre a próxima.</div></div>
+<label class="liga"><input type="checkbox" id="perguntar">Perguntar a quantidade a cada leitura</label>
+<input id="busca" type="text" placeholder="Achar por nome ou código" aria-label="Achar por nome ou código" autocomplete="off" autocapitalize="off">
+<div id="achados"></div>
+<h2 id="tLista"></h2><div id="lista"></div>
+<div class="pe"><div><button id="desfazer">Desfazer</button><button class="forte" id="conferir">Conferir e gravar</button></div></div></section>
+
+<section id="tConferir" hidden><h1>Conferir</h1><p id="resumo"></p><div id="revisao"></div>
+<p class="nota" id="faltam"></p><p id="mGravar" class="erro" role="alert"></p>
+<div class="pe"><div><button id="voltar">Voltar</button><button class="forte" id="gravar">Gravar contagem</button></div></div></section>
+
+<section id="tFim" hidden><h1>Contagem gravada</h1><p id="fim"></p>
+<p class="nota">O painel de estoque se atualiza sozinho das 14h às 23h30, em até 15 minutos. Para ver agora, use o botão Atualiza da Movimentações.</p>
+<button class="forte cheio" id="outra">Fazer outra contagem</button></section>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="fDlg"><b id="dNome"></b><div class="nota" id="dSub"></div>
+<input id="dQtd" type="number" inputmode="numeric" min="0" max="99999" step="1" aria-label="Quantidade">
+<div class="botoes"><button type="button" id="dSair">Cancelar</button><button class="forte" id="dOk">OK</button></div></form></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const limpa = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+const br = d => d.slice(8) + '/' + d.slice(5, 7);
+const AUSENCIA = 1500;   // ms sem ver o QR para a mesma etiqueta poder contar de novo
+
+let pin = '', base = null, prod = {}, C = null, passos = [], voltas = {};
+let stream = null, lendo = false, visto = {}, som = null, detector = null, tela, tSalvar = 0, salvando = false, sujo = false;
+
+const SERVIDOR = 'https://script.google.com/macros/s/AKfycbwEpUI9LMoGe-cfxmNI_4dtIYSocZfF2GEmMvR7YVb6naUkgPP1Dvt8BUS1KMQfVVyekw/exec';
+// Sem cabeçalhos próprios: assim o navegador não faz a consulta prévia, que o Apps Script não responde
+async function servidor(fn, ...args) {
+  let r;
+  try { r = await (await fetch(SERVIDOR, { method: 'POST', body: JSON.stringify({ f: fn, a: [pin, ...args] }) })).json(); }
+  catch (e) { throw new Error('Sem conexão com o servidor.'); }
+  if (r.erro) throw new Error(r.erro);
+  return r.ok;
+}
+const mostrar = t => { ['tSenha', 'tConfig', 'tContar', 'tConferir', 'tFim'].forEach(x => { $(x).hidden = x !== t; }); tela = t; scrollTo(0, 0); };
+const guardaPin = v => { try { v ? localStorage.setItem('ce_pin', v) : localStorage.removeItem('ce_pin'); } catch (e) {} };
+
+// ---------- senha
+async function entrar() {
+  $('entrar').disabled = true; $('mSenha').textContent = ''; $('entrar').textContent = 'Abrindo...';
+  try {
+    base = await servidor('ceCarregar');
+    guardaPin(pin);
+    prod = {};
+    base.produtos.forEach(p => { p.busca = limpa(p[0] + ' ' + p[1]); prod[p[0].toUpperCase()] = p; });
+    novaConfig();
+  } catch (e) { $('mSenha').textContent = e.message; if (/Senha errada/.test(e.message)) guardaPin(''); }
+  $('entrar').disabled = false; $('entrar').textContent = 'Entrar';
+}
+$('fSenha').onsubmit = e => { e.preventDefault(); pin = $('senha').value.trim(); if (pin) entrar(); };
+
+// ---------- configuração
+function novaConfig() {
+  const sid = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+  C = { sid: sid, pessoa: '', local: '', dia: base.antesDeAbrir ? base.ontem : base.hoje, itens: [], estranhos: [] };
+  passos = []; modos = {}; ref = {};
+  config();
+}
+function escolha(caixa, lista, campo) {
+  $(caixa).replaceChildren(...lista.map(([v, t]) => {
+    const b = el('button', '', t); b.type = 'button'; b.setAttribute('aria-pressed', C[campo] === v);
+    b.onclick = () => { C[campo] = v; config(); };
+    return b;
+  }));
+}
+function config() {
+  escolha('oPessoa', base.pessoas.map(p => [p, p]), 'pessoa');
+  escolha('oLocal', base.locais.map(p => [p, p]), 'local');
+  const dias = [[base.hoje, 'Depois das vendas de hoje (' + br(base.hoje) + ')'], [base.ontem, 'Antes de abrir (vale ' + br(base.ontem) + ')']];
+  escolha('oDia', dias, 'dia');
+  $('nDia').textContent = C.dia === base.hoje
+    ? 'A contagem fecha o dia: venda feita hoje depois da contagem não desconta do saldo.'
+    : 'Grava com a data de ontem, e as vendas de hoje descontam normalmente. Transferência já lançada hoje também entra: conte sem ela.';
+  $('mConfig').textContent = '';
+  $('comecar').textContent = C.itens.length ? 'Voltar a contar' : 'Começar a contar';
+  const ab = $('abertos'); ab.replaceChildren();
+  const outros = C.itens.length ? [] : base.rascunhos;
+  if (outros.length) ab.append(el('h2', '', 'Contagens não terminadas'));
+  outros.forEach(r => {
+    const l = el('div', 'linha'), t = el('div', 'txt', r.pessoa + ' · ' + r.local + ' · ' + br(r.dia));
+    t.append(el('small', '', r.itens.length + ' produtos, ' + r.itens.reduce((s, i) => s + i.qtd, 0) + ' un'));
+    const c = el('button', 'forte', 'Continuar'), x = el('button', '', 'Apagar');
+    c.onclick = () => { C = { sid: r.sid, pessoa: r.pessoa, local: r.local, dia: r.dia, itens: r.itens, estranhos: r.estranhos || [] }; passos = []; modos = {}; ref = {}; contar(); };
+    x.onclick = async () => {
+      if (x.textContent === 'Apagar') { x.textContent = 'Apagar mesmo?'; return; }
+      x.disabled = true;
+      try { await servidor('ceApagarRascunho', r.sid); base.rascunhos = base.rascunhos.filter(y => y !== r); config(); }
+      catch (e) { x.disabled = false; $('mConfig').textContent = e.message; }
+    };
+    l.append(t, x, c); ab.append(l);
+  });
+  mostrar('tConfig');
+}
+$('comecar').onclick = () => {
+  if (!C.pessoa || !C.local) { $('mConfig').textContent = 'Escolha quem está contando e o local.'; return; }
+  if (C.itens.length) mudou();
+  contar();
+};
+$('alterar').onclick = () => { pararCam(); config(); };
+
+// ---------- contagem
+function contar() {
+  try { som = som || new (window.AudioContext || window.webkitAudioContext)(); som.resume(); } catch (e) {}
+  $('cab').textContent = C.pessoa + ' · ' + C.local + ' · ' + br(C.dia);
+  $('busca').value = ''; achar(); listar(); mostrar('tContar'); ligarCam();
+}
+function bipe(bom) {
+  try { navigator.vibrate && navigator.vibrate(bom ? 60 : [120, 80, 120]); } catch (e) {}
+  if (!som) return;
+  const o = som.createOscillator(), g = som.createGain(), t = som.currentTime;
+  o.frequency.value = bom ? 1250 : 260; g.gain.value = .25; o.connect(g); g.connect(som.destination);
+  o.start(t); o.stop(t + (bom ? .09 : .35));
+}
+function pisca(cls) { $('cam').className = cls; clearTimeout(pisca.t); pisca.t = setTimeout(() => { $('cam').className = ''; }, 350); }
+
+function acharCodigo(txt) {
+  const t = String(txt).trim().replace(/^['"]+/, '');
+  let r = prod[t.toUpperCase()];
+  if (!r && /[/=?]/.test(t)) {   // QR com link: tenta o último pedaço
+    let fim = t.split(/[/=?&]/).filter(Boolean).pop() || '';
+    try { fim = decodeURIComponent(fim); } catch (e) {}
+    r = prod[fim.toUpperCase()];
+  }
+  return r || null;
+}
+/** Muda o total de um produto. total = null tira da lista. */
+function por(cod, total, semPasso) {
+  const k = C.itens.findIndex(i => i.cod === cod), antes = k < 0 ? null : C.itens[k].qtd;
+  if (!semPasso) passos.push([cod, antes]);
+  if (k >= 0) C.itens.splice(k, 1);
+  if (total !== null) C.itens.unshift({ cod: cod, qtd: total });   // o mais recente fica em cima
+  mudou(); listar();
+}
+const qtdDe = cod => { const i = C.itens.find(x => x.cod === cod); return i ? i.qtd : 0; };
+function somar(p, n) { por(p[0], qtdDe(p[0]) + n); destaque(p); }
+
+function destaque(p) {
+  const u = $('ultimo'); u.replaceChildren();
+  if (p[3]) { const i = el('img'); i.alt = ''; i.onerror = () => i.remove(); i.src = p[3]; u.append(i); }
+  const t = el('div', 'txt'); t.append(el('b', '', p[1])); t.append(el('small', '', p[0] + (p[2] ? '' : ' · inativo no cadastro, não aparece no painel')));
+  u.append(t, el('div', 'n', qtdDe(p[0])));
+}
+function leu(txt) {
+  const p = acharCodigo(txt);
+  if (!p) {
+    bipe(false); pisca('ruim');
+    if (C.estranhos.indexOf(txt) < 0) { C.estranhos.push(String(txt).slice(0, 60)); mudou(); }
+    const u = $('ultimo'); u.replaceChildren(el('div', 'txt erro', 'Código fora do cadastro: ' + String(txt).slice(0, 60) + '. Não contou; procure pelo nome.'));
+    return;
+  }
+  bipe(true); pisca('leu');
+  if ($('perguntar').checked) pedir(p, 'somar'); else somar(p, 1);
+}
+
+// ---------- câmera
+async function ligarCam() {
+  pararCam();
+  $('semCam').hidden = false; $('ligarCam').hidden = true; $('mCam').textContent = 'Abrindo a câmera...';
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    if (tela !== 'tContar') { s.getTracks().forEach(t => t.stop()); return; }
+    stream = s; $('video').srcObject = s; await $('video').play();
+    await prepararLeitor();
+    if (stream !== s) return;
+    $('semCam').hidden = true; visto = {}; lendo = true; ciclo(s);
+    try { voltas.luz = await navigator.wakeLock.request('screen'); } catch (e) {}
+  } catch (e) {
+    pararCam();
+    $('mCam').textContent = e.name === 'NotAllowedError' ? 'A câmera foi negada para este site. No iPhone: toque no botão ao lado do endereço, depois em Ajustes do Site, Câmera, Permitir. No Android: toque no ícone ao lado do endereço, Permissões, Câmera. Ou use a busca.'
+      : 'Não consegui abrir a câmera (' + (e.message || e.name) + '). Use a busca por nome ou código.';
+    $('ligarCam').hidden = false;
+  }
+}
+function pararCam() {
+  lendo = false;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  if (voltas.luz) { voltas.luz.release().catch(() => {}); voltas.luz = null; }
+}
+$('ligarCam').onclick = ligarCam;
+document.addEventListener('visibilitychange', () => { if (tela !== 'tContar') return; if (document.hidden) { pararCam(); salvar(); } else ligarCam(); });
+
+async function prepararLeitor() {
+  if (detector) return;
+  // Só olha o quadrado da mira: a etiqueta vizinha não entra na conta
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  const recorte = v => {
+    const cx0 = $('cam').clientWidth, cy0 = $('cam').clientHeight, esc = Math.max(cx0 / v.videoWidth, cy0 / v.videoHeight);
+    const lado = Math.min(230 / esc, v.videoWidth, v.videoHeight), t = Math.round(Math.max(300, Math.min(lado, 600)));
+    cv.width = cv.height = t;
+    cx.drawImage(v, (v.videoWidth - lado) / 2, (v.videoHeight - lado) / 2, lado, lado, 0, 0, t, t);
+    return t;
+  };
+  try {
+    if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).indexOf('qr_code') >= 0) {
+      const d = new BarcodeDetector({ formats: ['qr_code'] });
+      const dist = (x, t) => Math.hypot(x.boundingBox.x + x.boundingBox.width / 2 - t / 2, x.boundingBox.y + x.boundingBox.height / 2 - t / 2);
+      detector = async v => {
+        const t = recorte(v), r = (await d.detect(cv)).filter(x => x.rawValue).sort((a, b) => dist(a, t) - dist(b, t));
+        return r.length ? r[0].rawValue : '';
+      };
+      return;
+    }
+  } catch (e) {}
+  await new Promise((ok, erro) => {   // iPhone e outros sem leitor próprio
+    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+    s.onload = ok; s.onerror = () => erro(new Error('leitor de QR não carregou, confira a internet')); document.head.append(s);
+  });
+  detector = async v => {
+    const t = recorte(v), r = jsQR(cx.getImageData(0, 0, t, t).data, t, t, { inversionAttempts: 'dontInvert' });
+    return r ? r.data : '';
+  };
+}
+async function ciclo(s) {
+  while (lendo && stream === s) {
+    const v = $('video');
+    if ($('dlg').open) Object.keys(visto).forEach(t => { visto[t] = Date.now(); });
+    else if (v.readyState >= 2) {
+      let t = '';
+      try { t = await detector(v); } catch (e) {}
+      if (!lendo || stream !== s) return;
+      if (t && !$('dlg').open) {
+        const agora = Date.now(), novo = !visto[t] || agora - visto[t] > AUSENCIA;
+        visto[t] = agora;
+        if (novo) leu(t);
+      }
+    }
+    await new Promise(ok => setTimeout(ok, 90));
+  }
+}
+
+// ---------- quantidade
+let dProd = null, dModo = '';
+function pedir(p, modo) {
+  dProd = p; dModo = modo;
+  $('dNome').textContent = p[1];
+  $('dSub').textContent = p[0] + (modo === 'somar' ? ' · já contado: ' + qtdDe(p[0]) + '. Quantos somar?' : ' · total contado');
+  $('dQtd').value = modo === 'somar' ? '' : qtdDe(p[0]);
+  $('dlg').showModal(); $('dQtd').focus(); $('dQtd').select();
+}
+$('fDlg').onsubmit = e => {
+  e.preventDefault();
+  const txt = $('dQtd').value.trim(), n = Number(txt);
+  if (txt === '' || !Number.isInteger(n) || n < 0 || n > 99999) { $('dSub').textContent = 'Digite um número inteiro.'; return; }
+  $('dlg').close();
+  if (dModo === 'somar') { somar(dProd, n); $('busca').value = ''; achar(); } else { por(dProd[0], n); destaque(dProd); }
+};
+$('dSair').onclick = () => $('dlg').close();
+
+// ---------- busca
+function achar() {
+  const partes = limpa($('busca').value).split(/\s+/).filter(Boolean), cx = $('achados');
+  cx.replaceChildren();
+  if (!partes.length || partes.join('').length < 2) return;
+  const r = base.produtos.filter(p => p[2] && partes.every(x => p.busca.indexOf(x) >= 0));
+  r.slice(0, 15).forEach(p => {
+    const b = el('button', 'achado', p[1]); b.append(el('small', '', p[0] + (qtdDe(p[0]) ? ' · contado: ' + qtdDe(p[0]) : '')));
+    b.onclick = () => pedir(p, 'somar'); cx.append(b);
+  });
+  if (!r.length) cx.append(el('p', 'nota', 'Nenhum produto ativo com esse nome.'));
+  if (r.length > 15) cx.append(el('p', 'nota', 'Mais ' + (r.length - 15) + ' produtos. Escreva mais um pedaço do nome.'));
+}
+$('busca').oninput = achar;
+$('busca').onkeydown = e => {   // Enter com código exato soma 1 (serve para leitor Bluetooth)
+  if (e.key !== 'Enter' || !$('busca').value.trim()) return;
+  if (acharCodigo($('busca').value)) { leu($('busca').value); $('busca').value = ''; achar(); }
+};
+
+// ---------- lista
+function listar() {
+  const un = C.itens.reduce((s, i) => s + i.qtd, 0);
+  $('tLista').textContent = C.itens.length ? C.itens.length + (C.itens.length === 1 ? ' produto, ' : ' produtos, ') + un + ' un' : 'Nada contado ainda';
+  $('conferir').disabled = !C.itens.length; $('desfazer').disabled = !passos.length;
+  $('lista').replaceChildren(...C.itens.map(i => {
+    const p = prod[i.cod.toUpperCase()] || [i.cod, i.cod, 1, ''], l = el('div', 'linha'), t = el('div', 'txt', p[1]);
+    t.append(el('small', '', i.cod));
+    const q = el('button', 'q', i.qtd), x = el('button', '', '✕');
+    q.setAttribute('aria-label', 'Mudar o total de ' + p[1]); x.setAttribute('aria-label', 'Tirar ' + p[1]);
+    q.onclick = () => pedir(p, 'total'); x.onclick = () => por(i.cod, null);
+    l.append(t, q, x); return l;
+  }));
+}
+$('desfazer').onclick = () => {
+  const p = passos.pop(); if (!p) return;
+  por(p[0], p[1], true);
+  const x = prod[p[0].toUpperCase()]; if (x) destaque(x);
+};
+
+// ---------- rascunho no servidor (sobrevive a fechar a página ou trocar de celular)
+function mudou() { sujo = true; $('salvo').textContent = 'Guardando...'; clearTimeout(tSalvar); tSalvar = setTimeout(salvar, 2500); }
+async function salvar() {
+  if (!sujo || salvando || !C) return;
+  salvando = true; sujo = false; clearTimeout(tSalvar);
+  let ok = true;
+  try { await servidor('ceSalvarRascunho', JSON.parse(JSON.stringify(C))); } catch (e) { ok = false; }
+  salvando = false;
+  if (!ok) { sujo = true; $('salvo').textContent = 'Sem conexão. Pode seguir contando, mas não feche a página.'; tSalvar = setTimeout(salvar, 8000); }
+  else if (sujo) tSalvar = setTimeout(salvar, 1500);
+  else $('salvo').textContent = 'Contagem guardada';
+}
+window.addEventListener('beforeunload', e => { if (sujo && C && C.itens.length) { salvar(); e.preventDefault(); e.returnValue = ''; } });
+
+// ---------- conferir e gravar
+let modos = {}, ref = {};
+const pedido = () => ({ sid: C.sid, pessoa: C.pessoa, local: C.local, dia: C.dia,
+  itens: C.itens.map(i => ({ cod: i.cod, qtd: i.qtd, modo: ref[i.cod] && ref[i.cod].antes !== null ? modos[i.cod] || 'somar' : '' })) });
+$('conferir').onclick = () => { pararCam(); salvar(); conferir(''); };
+async function conferir(aviso) {
+  mostrar('tConferir'); $('revisao').replaceChildren(); $('faltam').textContent = ''; $('mGravar').textContent = aviso;
+  $('resumo').textContent = 'Comparando com o painel...'; $('gravar').disabled = true; $('voltar').disabled = false;
+  const de = C;
+  try {
+    const r = await servidor('ceConferir', pedido());
+    if (tela !== 'tConferir' || C !== de) return;
+    ref = {}; r.itens.forEach(i => { ref[i.cod] = i; });
+    $('faltam').textContent = (r.faltam ? 'Com saldo em ' + C.local + ' e não contados: ' + r.faltam + '. Ficam como estão.' : '') +
+      (C.estranhos.length ? ' Códigos fora do cadastro, não gravados: ' + C.estranhos.join(', ') + '.' : '');
+    rever(); $('gravar').disabled = false;
+  } catch (e) { if (tela !== 'tConferir') return; $('resumo').textContent = ''; $('mGravar').textContent = e.message; }
+}
+function rever() {
+  const un = C.itens.reduce((s, i) => s + i.qtd, 0);
+  $('resumo').textContent = C.pessoa + ' · ' + C.local + ' · ' + br(C.dia) + ' · ' + C.itens.length + ' produtos, ' + un + ' un';
+  $('revisao').replaceChildren(...C.itens.map(i => {
+    const p = prod[i.cod.toUpperCase()] || [i.cod, i.cod], o = ref[i.cod] || {}, l = el('div', 'linha'), t = el('div', 'txt', p[1]);
+    const ja = o.antes !== null && o.antes !== undefined, modo = modos[i.cod] || 'somar';
+    const total = ja && modo === 'somar' ? o.antes + i.qtd : i.qtd;
+    const s = el('small', '', i.cod + (o.saldo === null || o.saldo === undefined ? ' · fora do painel' : ' · painel: ' + o.saldo + ' · '));
+    if (typeof o.saldo === 'number') { const d = total - o.saldo; s.append(el('span', 'dif', d ? 'diferença ' + (d > 0 ? '+' : '') + d : 'bateu')); }
+    t.append(s);
+    if (ja) {
+      t.append(el('small', 'erro', 'Já contado neste dia: ' + o.antes + ' un' + (o.quem ? ' (' + o.quem + ')' : '')));
+      const m = el('div', 'modo');
+      [['somar', 'Somar: ' + (o.antes + i.qtd)], ['trocar', 'Trocar por ' + i.qtd]].forEach(([v, n]) => {
+        const b = el('button', '', n); b.setAttribute('aria-pressed', modo === v); b.onclick = () => { modos[i.cod] = v; rever(); }; m.append(b);
+      });
+      t.append(m);
+    }
+    l.append(t, el('div', 'q', total)); return l;
+  }));
+}
+$('voltar').onclick = () => contar();
+$('gravar').onclick = async () => {
+  $('gravar').disabled = $('voltar').disabled = true; $('mGravar').textContent = ''; $('gravar').textContent = 'Gravando...';
+  document.querySelectorAll('.modo button').forEach(b => { b.disabled = true; });
+  try {
+    const r = await servidor('ceGravar', pedido());
+    if (r.conferir) conferir('Outro celular acabou de contar ' + r.conferir.join(', ') + '. Escolha Somar ou Trocar.');
+    else {
+      sujo = false; clearTimeout(tSalvar);
+      $('fim').textContent = r.itens + (r.itens === 1 ? ' produto' : ' produtos') + ', ' + r.un + ' un lidas em ' + C.local + ', por ' + C.pessoa + '.';
+      mostrar('tFim');
+    }
+  } catch (e) { $('mGravar').textContent = e.message + ' Pode gravar de novo sem duplicar.'; $('gravar').disabled = false; }
+  $('gravar').textContent = 'Gravar contagem';
+};
+$('outra').onclick = () => { modos = {}; ref = {}; C = null; mostrar('tSenha'); entrar(); };
+
+try { pin = localStorage.getItem('ce_pin') || ''; } catch (e) {}
+if (pin) entrar();
+</script></body></html>
